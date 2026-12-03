@@ -93,3 +93,48 @@ def test_latest_station_status_one_row_per_station_on_timestamp_tie(db):
     rows = db.latest_station_status()
     assert len(rows) == 1
     assert analytics.summary_report(db)["total_bikes_available"] == 5
+
+
+def test_summarize_latest_empty_snapshot():
+    out = analytics.summarize_latest([])
+    assert out["stations_reporting"] == 0
+    assert out["total_bikes_available"] == 0
+    assert out["stations_empty"] == []
+    assert out["stations_full"] == []
+
+
+def test_summarize_latest_full_requires_returning_and_lists_sort_by_name():
+    not_returning = _row("s1", 3, docks=0, name="Zulu")
+    not_returning["is_returning"] = 0
+    rows = [not_returning,
+            _row("s2", 0, docks=0, name="Beta"),
+            _row("s3", 0, docks=4, name="Alpha"),
+            _row("s4", 0, docks=4, name=None)]
+    out = analytics.summarize_latest(rows)
+    assert [s["station_id"] for s in out["stations_full"]] == ["s2"]
+    # Unnamed stations sort first, then by name.
+    assert [s["station_id"] for s in out["stations_empty"]] == ["s4", "s3", "s2"]
+
+
+def test_compute_movers_sorts_samples_and_applies_limit():
+    t = ["2026-11-09T20:00:00+00:00", "2026-11-09T20:10:00+00:00",
+         "2026-11-09T20:20:00+00:00"]
+    # Rows arrive out of order; first/last are by timestamp, not position.
+    rows = [_row("s1", 8, ts=t[2], name="Late"), _row("s1", 2, ts=t[0]),
+            _row("s1", 5, ts=t[1]),
+            _row("s2", 1, ts=t[0]), _row("s2", 2, ts=t[2])]
+    out = analytics.compute_movers(rows, limit=1)
+    assert len(out) == 1
+    assert out[0]["station_id"] == "s1"
+    assert out[0]["bikes_start"] == 2
+    assert out[0]["bikes_end"] == 8
+    assert out[0]["net_bike_change"] == 6
+    assert out[0]["samples"] == 3
+    assert out[0]["name"] == "Late"
+
+
+def test_window_start_iso_is_utc_and_in_the_past():
+    start = dt.datetime.fromisoformat(analytics.window_start_iso(60))
+    now = dt.datetime.now(dt.timezone.utc)
+    assert start.utcoffset() == dt.timedelta(0)
+    assert dt.timedelta(minutes=59) < now - start < dt.timedelta(minutes=61)
