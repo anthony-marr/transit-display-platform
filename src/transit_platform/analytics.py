@@ -9,13 +9,6 @@ from __future__ import annotations
 import datetime as dt
 
 
-def _parse_ts(value: str) -> dt.datetime | None:
-    try:
-        return dt.datetime.fromisoformat(value)
-    except (TypeError, ValueError):
-        return None
-
-
 def window_start_iso(minutes: int) -> str:
     return (dt.datetime.now(dt.timezone.utc)
             - dt.timedelta(minutes=minutes)).isoformat()
