@@ -19,6 +19,8 @@ def render_event(event: dict) -> str:
                 f"(rail {data.get('rail')}, bikes {data.get('bike_filter')})")
     if kind == "bikeshare_status":
         stations = data.get("stations", [])
+        if not stations:
+            return "bikes: no followed stations reporting"
         if len(stations) <= 10:
             return " | ".join(
                 f"bikes {s['station_id'][:8]}: {s['num_bikes_available']} bikes, "
