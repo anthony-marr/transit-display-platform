@@ -67,6 +67,28 @@ def test_render_bikeshare_summary_for_many_stations():
         "bikes: 11 stations, 42 bikes available"
 
 
+def test_render_bikeshare_with_no_stations_is_not_blank():
+    # A client following stations missing from the feed gets stations: []
+    # while the totals reflect the whole system; render a clear line instead
+    # of an empty string (which printed a blank line on the display).
+    data = {"stations": [], "stations_updated": 700,
+            "total_bikes_available": 5000}
+    out = render_event({"type": "bikeshare_status", "data": data})
+    assert out == "bikes: no followed stations reporting"
+
+
+def test_render_bikeshare_detail_for_few_stations():
+    data = {"stations": [
+        {"station_id": "abc123def456", "num_bikes_available": 3,
+         "num_docks_available": 9},
+        {"station_id": "fedcba654321", "num_bikes_available": 0,
+         "num_docks_available": 12},
+    ]}
+    out = render_event({"type": "bikeshare_status", "data": data})
+    assert out == ("bikes abc123de: 3 bikes, 9 docks | "
+                   "bikes fedcba65: 0 bikes, 12 docks")
+
+
 def test_render_unknown_event_is_truncated():
     out = render_event({"type": "weird", "data": {"k": "v" * 500}})
     assert out.startswith("weird: ") and len(out) == len("weird: ") + 200
