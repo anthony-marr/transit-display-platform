@@ -91,3 +91,29 @@ def test_identical_predictions_in_one_batch_remain_two_trains(db):
     assert len(db.latest_predictions()) == 2
     assert db.insert_predictions(batch) == 0
     assert len(db.latest_predictions()) == 2
+
+
+def _station(station_id, name):
+    return StationInfo(station_id=station_id, name=name,
+                       lat=38.9, lon=-77.0, capacity=15)
+
+
+def test_search_stations_matches_case_insensitive_substring(db):
+    db.upsert_stations([_station("s1", "10th & U St NW"),
+                        _station("s2", "14th & U St NW"),
+                        _station("s3", "Columbia Heights")], "t0")
+    rows = db.search_stations("u st")
+    assert [r["station_id"] for r in rows] == ["s1", "s2"]  # name order
+    rows = db.search_stations("U St", limit=1)
+    assert len(rows) == 1
+
+
+def test_search_stations_treats_wildcards_as_literal_text(db):
+    db.upsert_stations([_station("s1", "10% Market"),
+                        _station("s2", "100 Market"),
+                        _station("s3", "A_B Plaza"),
+                        _station("s4", "ACB Plaza")], "t0")
+    rows = db.search_stations("10%")
+    assert [r["station_id"] for r in rows] == ["s1"]
+    rows = db.search_stations("a_b")
+    assert [r["station_id"] for r in rows] == ["s3"]
