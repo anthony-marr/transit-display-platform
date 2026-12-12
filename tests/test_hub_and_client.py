@@ -92,3 +92,18 @@ def test_render_bikeshare_detail_for_few_stations():
 def test_render_unknown_event_is_truncated():
     out = render_event({"type": "weird", "data": {"k": "v" * 500}})
     assert out.startswith("weird: ") and len(out) == len("weird: ") + 200
+
+
+def test_render_rail_predictions_status_words_not_minutes():
+    # WMATA's Min field is verbatim "ARR", "BRD", or "---"; appending " min"
+    # misstates an arriving train and shows "--- min" for no estimate.
+    event = {"type": "rail_predictions", "data": {
+        "station_code": "A01",
+        "predictions": [
+            {"line": "RD", "destination": "Shady Grove", "minutes": "ARR"},
+            {"line": "BL", "destination": "Franconia", "minutes": "BRD"},
+            {"line": "GR", "destination": "Greenbelt", "minutes": "---"},
+        ]}}
+    assert render_event(event) == ("A01: RD -> Shady Grove ARR | "
+                                   "A01: BL -> Franconia BRD | "
+                                   "A01: GR -> Greenbelt no estimate")
