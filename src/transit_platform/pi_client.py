@@ -10,6 +10,17 @@ import json
 from websockets.sync.client import connect
 
 
+def _minutes_text(minutes) -> str:
+    """WMATA "Min" verbatim is a number, "ARR"/"BRD", or "---" (no
+    estimate). Only real numbers get a " min" suffix."""
+    text = str(minutes).strip().upper()
+    if text in {"ARR", "BRD"}:
+        return text
+    if text in {"---", ""}:
+        return "no estimate"
+    return f"{text} min"
+
+
 def render_event(event: dict) -> str:
     """One line per event. Replace with LED matrix rendering on the Pi."""
     kind = event.get("type")
@@ -34,7 +45,7 @@ def render_event(event: dict) -> str:
         return "trains: " + ", ".join(f"{k} x{n}" for k, n in sorted(by_line.items()))
     if kind == "rail_predictions":
         lines = [f"{data.get('station_code')}: {p['line']} -> {p['destination']} "
-                 f"{p['minutes']} min" for p in data.get("predictions", [])]
+                 f"{_minutes_text(p['minutes'])}" for p in data.get("predictions", [])]
         return " | ".join(lines) if lines else f"{data.get('station_code')}: no predictions"
     if kind == "error":
         return f"ingest warning: {data.get('poller')} poll failed (kept retrying)"
