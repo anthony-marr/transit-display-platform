@@ -63,8 +63,8 @@ def parse_trip_updates(payload: bytes, fetched_at: str) -> list[TripStopTime]:
                 trip_id=trip.trip_id or None,
                 route_id=trip.route_id or None,
                 stop_id=stu.stop_id or None,
-                arrival_time=stu.arrival.time if stu.HasField("arrival") else None,
-                departure_time=stu.departure.time if stu.HasField("departure") else None,
+                arrival_time=stu.arrival.time if stu.arrival.HasField("time") else None,
+                departure_time=stu.departure.time if stu.departure.HasField("time") else None,
                 fetched_at=fetched_at,
             ))
     return out
