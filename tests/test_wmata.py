@@ -65,3 +65,19 @@ def test_parse_predictions_keeps_minutes_verbatim():
     assert [p.minutes for p in preds] == ["3", "BRD"]
     assert preds[0].destination == "Shady Grove"
     assert preds[1].line == "RD"
+
+
+def test_parse_trip_updates_distinguishes_delay_only_from_explicit_time():
+    feed = gtfs_realtime_pb2.FeedMessage()
+    feed.header.gtfs_realtime_version = "2.0"
+    entity = feed.entity.add()
+    entity.id = "e1"
+    entity.trip_update.trip.trip_id = "trip-9"
+    stop = entity.trip_update.stop_time_update.add()
+    stop.stop_id = "K01"
+    stop.arrival.delay = 120
+    stop.departure.time = 0
+
+    row, = parse_trip_updates(feed.SerializeToString(), "t0")
+    assert row.arrival_time is None
+    assert row.departure_time == 0
