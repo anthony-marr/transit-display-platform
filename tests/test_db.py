@@ -26,6 +26,23 @@ def test_latest_returns_newest_snapshot_only(db):
     assert rows[0]["num_bikes_available"] == 9
 
 
+def test_latest_station_status_uses_fetch_time_before_insert_order(db):
+    newest = "2026-12-18T14:00:00+00:00"
+    earlier = "2026-12-18T13:55:00+00:00"
+    db.insert_station_status([_status(fetched_at=newest, bikes=9),
+                              _status(fetched_at=earlier, bikes=5)])
+    db.insert_station_status([_status(station_id="s2", fetched_at=earlier, bikes=3)])
+    db.insert_station_status([_status(fetched_at=newest, bikes=8)])
+    db.insert_station_status([_status(fetched_at=earlier, bikes=4)])
+
+    rows = {row["station_id"]: row for row in db.latest_station_status()}
+    assert set(rows) == {"s1", "s2"}
+    assert rows["s1"]["fetched_at"] == newest
+    assert rows["s1"]["num_bikes_available"] == 8  # latest insert breaks ties
+    assert rows["s2"]["fetched_at"] == earlier
+    assert db.latest_station_status(station_id="s1") == [rows["s1"]]
+
+
 def test_history_orders_newest_first(db):
     db.insert_station_status([_status(fetched_at="t1"), _status(fetched_at="t3")])
     db.insert_station_status([_status(fetched_at="t2")])
