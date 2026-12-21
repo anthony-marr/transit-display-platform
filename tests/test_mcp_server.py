@@ -49,6 +49,29 @@ def test_get_train_arrivals(mcp):
     assert out["as_of"] is not None
 
 
+def test_arrivals_use_the_requested_stations_latest_snapshot(db):
+    for station, time, destination, minutes, group in (
+        ("E03", "12:00", "Greenbelt", "8", "1"),
+        ("E03", "12:01", "Greenbelt", "BRD", "1"),
+        ("E04", "12:02", "Branch Av", "4", "2"),
+    ):
+        db.insert_predictions([RailPrediction(
+            station_code=station, station_name=station, line="GR",
+            destination=destination, minutes=minutes, group=group,
+            fetched_at=f"2026-12-21T{time}:00+00:00")])
+
+    server = create_server(db=db)
+    assert _call(server, "get_train_arrivals", {"station_code": "e03"}) == {
+        "station_code": "E03",
+        "as_of": "2026-12-21T12:01:00+00:00",
+        "trains": [{"line": "GR", "destination": "Greenbelt",
+                    "minutes": "BRD", "group": "1"}],
+    }
+    assert _call(server, "get_train_arrivals", {"station_code": "Z99"}) == {
+        "station_code": "Z99", "as_of": None, "trains": [],
+    }
+
+
 def test_headways_and_bunching(mcp):
     out = _call(mcp, "get_station_headways",
                 {"station_code": "E03", "minutes": 60})
