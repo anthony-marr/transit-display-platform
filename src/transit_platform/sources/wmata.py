@@ -71,17 +71,20 @@ def parse_trip_updates(payload: bytes, fetched_at: str) -> list[TripStopTime]:
 
 
 def parse_predictions(payload: dict, station_code: str, fetched_at: str) -> list[RailPrediction]:
+    # Trains carrying no passengers can come back with fields missing or null.
+    # .get()'s default only covers a missing key, and one null would otherwise
+    # reject the whole station's snapshot.
     return [
         RailPrediction(
             station_code=station_code,
-            station_name=t.get("LocationName", ""),
-            line=t.get("Line", ""),
-            destination=t.get("DestinationName", "") or t.get("Destination", ""),
-            minutes=t.get("Min", ""),
+            station_name=t.get("LocationName") or "",
+            line=t.get("Line") or "",
+            destination=t.get("DestinationName") or t.get("Destination") or "",
+            minutes=t.get("Min") or "",
             group=t.get("Group"),
             fetched_at=fetched_at,
         )
-        for t in payload.get("Trains", [])
+        for t in payload.get("Trains") or []
     ]
 
 
