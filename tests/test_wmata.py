@@ -81,3 +81,18 @@ def test_parse_trip_updates_distinguishes_delay_only_from_explicit_time():
     row, = parse_trip_updates(feed.SerializeToString(), "t0")
     assert row.arrival_time is None
     assert row.departure_time == 0
+
+
+def test_parse_predictions_tolerates_null_fields():
+    payload = {"Trains": [
+        {"Destination": None, "DestinationName": None, "Group": "1",
+         "Line": None, "LocationName": None, "Min": None},
+        {"Destination": "Glenmont", "DestinationName": "Glenmont",
+         "Group": "2", "Line": "RD", "LocationName": "Metro Center",
+         "Min": "4"},
+    ]}
+    empty, train = parse_predictions(payload, "A01", "t0")
+    assert (empty.line, empty.destination, empty.station_name, empty.minutes) == (
+        "", "", "", "")
+    assert (train.line, train.destination, train.minutes) == ("RD", "Glenmont", "4")
+    assert parse_predictions({"Trains": None}, "A01", "t0") == []
