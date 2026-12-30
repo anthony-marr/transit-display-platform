@@ -1,7 +1,9 @@
 import asyncio
 
+import pytest
+
 from transit_platform.hub import EventHub
-from transit_platform.pi_client import render_event
+from transit_platform.pi_client import follow, render_event
 
 
 def test_hub_delivers_to_every_subscriber():
@@ -107,3 +109,40 @@ def test_render_rail_predictions_status_words_not_minutes():
     assert render_event(event) == ("A01: RD -> Shady Grove ARR | "
                                    "A01: BL -> Franconia BRD | "
                                    "A01: GR -> Greenbelt no estimate")
+
+
+def test_follow_reconnects_with_backoff_after_drops(capsys):
+    class Feed:
+        def __init__(self, messages):
+            self.messages = list(messages)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def recv(self):
+            if not self.messages:
+                raise OSError("connection lost")
+            return self.messages.pop(0)
+
+    class Stop(Exception):
+        pass
+
+    hello = '{"type": "error", "data": {"poller": "rail"}}'
+    # one good session, two refused connections, another good session
+    attempts = [Feed([hello]), OSError("refused"), OSError("refused"),
+                Feed([hello]), Stop()]
+
+    def fake_connect(url):
+        result = attempts.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    delays = []
+    with pytest.raises(Stop):
+        follow("ws://feed", connect=fake_connect, sleep=delays.append)
+    assert delays == [1, 2, 4, 1]  # backoff resets once events flow again
+    assert capsys.readouterr().out.count("ingest warning: rail") == 2
