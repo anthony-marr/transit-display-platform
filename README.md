@@ -65,6 +65,9 @@ transit-pi-client                            # full feed
 transit-pi-client --station <station_id>     # only your station(s)
 ```
 
+The client reconnects on its own (backing off up to 30s) if the server
+restarts or the network drops.
+
 REST endpoints:
 
 - `GET /health`
