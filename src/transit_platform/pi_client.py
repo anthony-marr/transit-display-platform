@@ -6,8 +6,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 
+from websockets.exceptions import ConnectionClosed, InvalidHandshake
 from websockets.sync.client import connect
+
+MAX_RETRY_SECONDS = 30
 
 
 def _minutes_text(minutes) -> str:
@@ -52,6 +56,23 @@ def render_event(event: dict) -> str:
     return f"{kind}: {json.dumps(data)[:200]}"
 
 
+def follow(url: str, connect=connect, sleep=time.sleep) -> None:
+    """Render the feed forever. A display is left unattended, so a server
+    restart or network drop means reconnect with backoff, not exit."""
+    delay = 1
+    while True:
+        try:
+            with connect(url) as ws:
+                while True:
+                    event = json.loads(ws.recv())
+                    print(render_event(event), flush=True)
+                    delay = 1
+        except (OSError, InvalidHandshake, ConnectionClosed):
+            print(f"feed unavailable, retrying in {delay}s", flush=True)
+            sleep(delay)
+            delay = min(delay * 2, MAX_RETRY_SECONDS)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Display client for the transit platform feed")
     parser.add_argument("--url", default="ws://localhost:8000/ws/feed",
@@ -63,10 +84,7 @@ def main():
     if args.station:
         sep = "&" if "?" in url else "?"
         url = f"{url}{sep}stations={','.join(args.station)}"
-    with connect(url) as ws:
-        while True:
-            raw = ws.recv()
-            print(render_event(json.loads(raw)), flush=True)
+    follow(url)
 
 
 if __name__ == "__main__":
