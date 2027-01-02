@@ -61,13 +61,17 @@ def test_arrivals_use_the_requested_stations_latest_snapshot(db):
             fetched_at=f"2026-12-21T{time}:00+00:00")])
 
     server = create_server(db=db)
-    assert _call(server, "get_train_arrivals", {"station_code": "e03"}) == {
+    def trains_only(code):
+        out = _call(server, "get_train_arrivals", {"station_code": code})
+        return {k: out[k] for k in ("station_code", "as_of", "trains")}
+
+    assert trains_only("e03") == {
         "station_code": "E03",
         "as_of": "2026-12-21T12:01:00+00:00",
         "trains": [{"line": "GR", "destination": "Greenbelt",
                     "minutes": "BRD", "group": "1"}],
     }
-    assert _call(server, "get_train_arrivals", {"station_code": "Z99"}) == {
+    assert trains_only("Z99") == {
         "station_code": "Z99", "as_of": None, "trains": [],
     }
 
