@@ -47,6 +47,7 @@ def test_get_train_arrivals(mcp):
     assert out["station_code"] == "E03"
     assert len(out["trains"]) == 2
     assert out["as_of"] is not None
+    assert out["stale"] is False
 
 
 def test_arrivals_use_the_requested_stations_latest_snapshot(db):
@@ -74,6 +75,21 @@ def test_arrivals_use_the_requested_stations_latest_snapshot(db):
     assert trains_only("Z99") == {
         "station_code": "Z99", "as_of": None, "trains": [],
     }
+
+
+def test_arrivals_flag_an_old_snapshot_as_stale(db):
+    # An empty poll stores no rows, so the last trains seen stay "latest".
+    old = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=3)
+    db.insert_predictions([RailPrediction(
+        station_code="E03", station_name="U Street", line="GR",
+        destination="Greenbelt", minutes="2", group="1",
+        fetched_at=old.isoformat())])
+    db.insert_predictions([])
+
+    out = _call(create_server(db=db), "get_train_arrivals",
+                {"station_code": "E03"})
+    assert out["stale"] is True
+    assert out["age_seconds"] >= 3 * 60 * 60
 
 
 def test_headways_and_bunching(mcp):
